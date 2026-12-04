@@ -101,13 +101,17 @@ export function visibleRepresentative(graph: ExecutionGraph, hidden: Set<string>
 
 // ---------------------------------------------------------------- data flow
 
-function normalized(value: unknown): string {
-  return toText(value).replace(/\s+/g, " ").toLowerCase();
+/** Lowercase alphanumeric tokens only, so JSON escaping/quoting differences don't matter. */
+export function normalized(value: unknown): string {
+  return toText(value)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}.]+/gu, " ")
+    .trim();
 }
 
 /** Spans whose recorded output contains ``text`` (earliest first = the producer). */
 export function findProducers(spans: Span[], text: string): Span[] {
-  const needle = text.replace(/\s+/g, " ").trim().toLowerCase();
+  const needle = normalized(text);
   if (needle.length < 2) return [];
   return spans.filter((s) => {
     const haystack = normalized([s.output, s.llm?.response_text, s.llm?.tool_calls, s.tool?.result]);
@@ -118,7 +122,7 @@ export function findProducers(spans: Span[], text: string): Span[] {
 function outputKey(span: Span): string | null {
   const candidates = [span.tool?.result, span.llm?.response_text, span.output];
   for (const c of candidates) {
-    const text = normalized(c).replace(/^"|"$/g, "").trim();
+    const text = normalized(c);
     if (text.length >= 4) return text.slice(0, 80);
   }
   return null;
@@ -135,6 +139,22 @@ export function consumersOf(spans: Span[], span: Span): Span[] {
     const haystack = normalized([s.input, s.llm?.context, s.llm?.messages, s.llm?.user_prompt, s.tool?.arguments]);
     return haystack.includes(key);
   });
+}
+
+/** The most recent operation that had finished when ``span`` started (excluding its ancestors). */
+export function lastCompletedBefore(spans: Span[], span: Span): Span | null {
+  const start = new Date(span.start_time).getTime();
+  let best: Span | null = null;
+  let bestEnd = -Infinity;
+  for (const s of spans) {
+    if (s.id === span.id || !s.end_time) continue;
+    const end = new Date(s.end_time).getTime();
+    if (end <= start && end >= bestEnd) {
+      best = s;
+      bestEnd = end;
+    }
+  }
+  return best;
 }
 
 /** Execution-ordered span list, as recorded by the backend graph. */

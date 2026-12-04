@@ -8,7 +8,7 @@ import { Tabs } from "@/components/Tabs";
 import { formatClock, formatDuration, isEmptyValue, shortId } from "@/lib/format";
 import { typeMeta } from "@/lib/spanMeta";
 import { IssueCard } from "./DiagnosticsPanel";
-import { consumersOf } from "./graphModel";
+import { consumersOf, lastCompletedBefore } from "./graphModel";
 
 interface Props {
   span: Span;
@@ -156,7 +156,9 @@ export function SpanInspector({ span, trace, spans, issues, onSelect }: Props) {
         {tab === "metadata" && <MetadataTab span={span} />}
         {tab === "events" && <EventsTab span={span} />}
         {tab === "errors" && <ErrorsTab span={span} issues={spanIssues} onSelect={onSelect} />}
-        {tab === "compare" && <CompareTab span={span} prev={prev} parent={parent} spans={spans} onSelect={onSelect} />}
+        {tab === "compare" && (
+          <CompareTab span={span} prev={lastCompletedBefore(spans, span)} parent={parent} spans={spans} onSelect={onSelect} />
+        )}
         {tab === "state" && <StateTab span={span} spans={spans} index={index} trace={trace} onSelect={onSelect} />}
       </div>
     </div>
@@ -417,7 +419,7 @@ function CompareTab({
         <div className="grid grid-cols-2 gap-2">
           <div className="min-w-0 space-y-1">
             <div className="text-[11px] text-muted">
-              previous: <SpanLink span={prev} onSelect={onSelect} />
+              last completed before this step: <SpanLink span={prev} onSelect={onSelect} />
             </div>
             <ValueBlock title="Previous output" value={prev.output} asText />
           </div>
@@ -427,7 +429,7 @@ function CompareTab({
           </div>
         </div>
       ) : (
-        <div className="text-[12px] text-muted">This is the first operation of the trace.</div>
+        <div className="text-[12px] text-muted">No operation had completed before this one started.</div>
       )}
       <div className="grid grid-cols-2 gap-2">
         <ValueBlock title="Current input" value={span.input} asText defaultOpen={false} />
