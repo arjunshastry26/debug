@@ -3,6 +3,7 @@
     python demo/agent.py --scenario all              # deterministic mock model (default)
     python demo/agent.py --scenario order --live     # stream spans into an open debugger
     python demo/agent.py --provider openai --question "How do I reset my password?"
+    python demo/agent.py --provider groq --scenario all    # needs GROQ_API_KEY
     python demo/agent.py --provider local --base-url http://localhost:11434/v1 --model llama3.1
 
 Execution flow (every step is recorded as a span):
@@ -193,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--scenario", default="all", choices=[*SCENARIOS, "all"])
     parser.add_argument("--question", help="ask a custom question instead of a scenario")
-    parser.add_argument("--provider", default=os.getenv("DEMO_PROVIDER", "mock"), choices=["mock", "openai", "local"])
+    parser.add_argument("--provider", default=os.getenv("DEMO_PROVIDER", "mock"), choices=["mock", "openai", "groq", "local"])
     parser.add_argument("--model")
     parser.add_argument("--base-url")
     parser.add_argument("--endpoint", default=os.getenv("TRACELENS_ENDPOINT", "http://localhost:8000"))
@@ -211,8 +212,16 @@ def main(argv: list[str] | None = None) -> int:
 
     questions = [("custom", args.question)] if args.question else (
         list(SCENARIOS.items()) if args.scenario == "all" else [(args.scenario, SCENARIOS[args.scenario])])
+    failures = 0
     for scenario, question in questions:
-        trace_id, answer = run_question(graph, question, scenario)
+        try:
+            trace_id, answer = run_question(graph, question, scenario)
+        except Exception as exc:  # noqa: BLE001 - the failure is recorded in the trace
+            failures += 1
+            trace_id = str(graph.last_trace.id) if graph.last_trace else "?"
+            print(f"[{scenario}] {question}\n  !! FAILED: {type(exc).__name__}: {exc}"
+                  f"\n  inspect the failed run: {args.ui_url}/trace/{trace_id}\n")
+            continue
         print(f"[{scenario}] {question}\n  -> {answer}\n  trace: {args.ui_url}/trace/{trace_id}\n")
 
     ok = client.flush(15)
@@ -220,7 +229,7 @@ def main(argv: list[str] | None = None) -> int:
     if not ok or failed:
         print(f"WARNING: {failed} trace payload(s) could not be delivered to {args.endpoint}. Is the backend running?")
         return 1
-    return 0
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

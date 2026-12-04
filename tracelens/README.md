@@ -141,8 +141,8 @@ Full documentation is in the in-app **Guide** page (`frontend/src/pages/Integrat
 with three tools: order lookup, calculator, and help-center search (deterministic
 embedding + vector search). The `mock` provider is a rule-based chat model, so the demo
 works offline and gives the same trace every time. Mock runs are tagged
-`execution_mode=mock` and each mock LLM span is labelled. `--provider openai` or
-`--provider local` (any OpenAI-compatible server) runs a real model; this needs
+`execution_mode=mock` and each mock LLM span is labelled. `--provider openai`,
+`--provider groq` or `--provider local` (any OpenAI-compatible server) runs a real model; this needs
 `langchain-openai`.
 
 | scenario | what it demonstrates |

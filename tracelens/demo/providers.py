@@ -2,6 +2,7 @@
 
 * ``mock``   – deterministic rule-based chat model (no network, no API key)
 * ``openai`` – any OpenAI-compatible API via ``langchain-openai`` (OPENAI_API_KEY)
+* ``groq``   – Groq's OpenAI-compatible API (GROQ_API_KEY)
 * ``local``  – an OpenAI-compatible local server (Ollama, vLLM, LM Studio, llama.cpp)
 
 Mock executions are always labelled as such in the trace (``execution_mode=mock`` on the
@@ -131,9 +132,17 @@ def get_chat_model(provider: str = "mock", model: str | None = None, base_url: s
         name = model or os.getenv("OPENAI_MODEL", "gpt-4o-mini")
         return ChatOpenAI(model=name, temperature=0, base_url=base_url or os.getenv("OPENAI_BASE_URL")), {
             "provider": "openai", "model": name, "is_mock": False}
+    if provider == "groq":
+        key = os.getenv("GROQ_API_KEY")
+        if not key:
+            raise SystemExit("GROQ_API_KEY is not set (create one at https://console.groq.com/keys)")
+        name = model or os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+        url = base_url or "https://api.groq.com/openai/v1"
+        return ChatOpenAI(model=name, temperature=0, base_url=url, api_key=key), {
+            "provider": "groq", "model": name, "base_url": url, "is_mock": False}
     if provider == "local":
         url = base_url or os.getenv("LOCAL_LLM_BASE_URL", "http://localhost:11434/v1")
         name = model or os.getenv("LOCAL_LLM_MODEL", "llama3.1")
         return ChatOpenAI(model=name, temperature=0, base_url=url, api_key=os.getenv("LOCAL_LLM_API_KEY", "local")), {
             "provider": "local", "model": name, "base_url": url, "is_mock": False}
-    raise SystemExit(f"unknown provider {provider!r}; use mock, openai or local")
+    raise SystemExit(f"unknown provider {provider!r}; use mock, openai, groq or local")
