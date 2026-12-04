@@ -43,7 +43,7 @@ Open http://localhost:3000.
 
 ## Local development
 
-Requirements: Python 3.11+, Node 20+, PostgreSQL 14+.
+Requirements: Python 3.11+ for the backend (3.10+ for the SDK and demo), Node 20+, PostgreSQL 14+.
 
 ```bash
 # API
