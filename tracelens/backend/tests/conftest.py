@@ -87,3 +87,29 @@ def make_trace(spans: list[dict], **extra) -> dict:
     trace = {"id": extra.pop("id", str(uuid.uuid4())), "name": extra.pop("name", "test_trace")}
     trace.update(extra)
     return {"trace": trace, "spans": spans}
+
+
+@pytest.fixture
+def live_server(engine):
+    """Run the API in a real uvicorn server (needed for SSE and HTTP exporters)."""
+    import socket
+    import threading
+    import time
+
+    import uvicorn
+
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    server = uvicorn.Server(
+        uvicorn.Config(create_app(initialize_database=False), host="127.0.0.1", port=port, log_level="warning")
+    )
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.time() + 10
+    while not server.started and time.time() < deadline:
+        time.sleep(0.02)
+    assert server.started, "uvicorn did not start"
+    yield f"http://127.0.0.1:{port}"
+    server.should_exit = True
+    thread.join(5)

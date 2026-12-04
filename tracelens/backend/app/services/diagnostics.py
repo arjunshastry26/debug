@@ -188,10 +188,16 @@ def _llm_inputs_text(span: Span) -> str:
 
 def _response_text(span: Span) -> Any:
     llm = span.llm or {}
-    for candidate in (llm.get("response_text"), llm.get("structured_output"), span.output):
+    output = span.output
+    if isinstance(output, dict) and all(is_empty(v) for v in output.values()):
+        output = None  # e.g. {"content": ""}
+    for candidate in (llm.get("response_text"), llm.get("structured_output"), output):
         if not is_empty(candidate):
             return candidate
     return None
+
+
+_SPECIFIC_ERROR_TYPES = {"llm_invocation", "tool_execution", "retrieval"}
 
 
 # --- the rules ------------------------------------------------------------------------
@@ -379,6 +385,27 @@ def diagnose(
                     "This invocation is marked as requiring context, but no context was recorded.",
                     {**_base(span), "context": llm.get("context")},
                     "Inspect the context-construction step preceding this call.",
+                )
+
+        # 2b. failures of other operations (validation steps, decisions, custom code).
+        # Exceptions that merely propagated through this span from a child are skipped:
+        # the child that raised them is reported instead.
+        if span.status == "error" and span.span_type not in _SPECIFIC_ERROR_TYPES:
+            error = span.error or {}
+            origin = (error.get("attributes") or {}).get("origin_span_id")
+            if not origin or origin == str(span.id) or origin not in {str(k) for k in by_id}:
+                details = _err(span)
+                attrs = {k: v for k, v in (error.get("attributes") or {}).items() if k != "origin_span_id"}
+                out.add(
+                    "operation_failed",
+                    "error",
+                    span,
+                    f"{span.span_type.replace('_', ' ').capitalize()} '{span.name}' failed",
+                    f"{details['error_type'] or 'Error'}: {details['error_message'] or 'no message recorded'}",
+                    {**_base(span), **details, **({"error_attributes": attrs} if attrs else {}),
+                     "input": span.input, "output": span.output},
+                    "Compare this step's Input with its Output and the error above; the Compare tab "
+                    "shows what the previous operation handed to it.",
                 )
 
         # 8. interrupted executions

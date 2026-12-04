@@ -1,0 +1,32 @@
+{
+  "name": "tracelens-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "1.1.8",
+    "@tanstack/react-query": "5.80.7",
+    "@xyflow/react": "12.12.1",
+    "react": "19.1.10",
+    "react-dom": "19.1.10",
+    "react-router-dom": "7.6.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.1.18",
+    "@types/node": "^22.20.7",
+    "@types/react": "19.1.8",
+    "@types/react-dom": "19.1.6",
+    "@vitejs/plugin-react": "4.7.0",
+    "tailwindcss": "4.1.18",
+    "typescript": "5.8.3",
+    "vite": "6.4.6",
+    "vitest": "3.2.4"
+  }
+}

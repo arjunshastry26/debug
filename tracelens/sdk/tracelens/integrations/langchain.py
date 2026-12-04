@@ -326,7 +326,7 @@ class TraceLensCallbackHandler(BaseCallbackHandler):
                 arguments = json.loads(input_str)
             except (TypeError, ValueError):
                 arguments = input_str
-        span = self._start(run_id, parent_run_id, name, "tool_execution", arguments, metadata, tags)
+        span = self._start(run_id, parent_run_id, name, "tool_execution", arguments, metadata, tags, activate=True)
         if span is not None:
             span.record_tool(name, arguments=arguments, tool_call_id=kwargs.get("tool_call_id"))
 
@@ -351,7 +351,7 @@ class TraceLensCallbackHandler(BaseCallbackHandler):
     # ------------------------------------------------------------------ retrievers
     def on_retriever_start(self, serialized, query, *, run_id, parent_run_id=None, tags=None, metadata=None, **kwargs):  # noqa: ANN001, ANN201
         name = kwargs.get("name") or _id_name(serialized) or "retriever"
-        span = self._start(run_id, parent_run_id, name, "retrieval", {"query": query}, metadata, tags)
+        span = self._start(run_id, parent_run_id, name, "retrieval", {"query": query}, metadata, tags, activate=True)
         if span is not None:
             span.record_retrieval(query=query, vector_store=(metadata or {}).get("ls_vector_store_provider"))
 
