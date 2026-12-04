@@ -61,6 +61,7 @@ export function TraceFilterBar({
         <option value="">Mock + real</option>
         <option value="mock">Mock model only</option>
         <option value="openai">OpenAI only</option>
+        <option value="groq">Groq only</option>
         <option value="local">Local model only</option>
       </select>
       <label className="flex items-center gap-1.5 text-[12px] text-muted">
