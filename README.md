@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🔍 TraceLens
+#  TraceLens
 
 **An interactive debugger for LLM and agent execution traces.**
 
