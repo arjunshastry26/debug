@@ -117,6 +117,42 @@ class MockChatModel(BaseChatModel):
         return AIMessage(content=f"{answer} (source: {source})")
 
 
+# Tool-calling models, best first. Groq's catalogue changes over time, so the demo asks
+# the API which models this key can use and takes the first preferred one available.
+GROQ_PREFERRED_MODELS = [
+    "llama-3.3-70b-versatile",
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
+    "meta-llama/llama-4-maverick-17b-128e-instruct",
+    "meta-llama/llama-4-scout-17b-16e-instruct",
+    "qwen/qwen3-32b",
+    "moonshotai/kimi-k2-instruct",
+    "llama-3.1-8b-instant",
+]
+_NON_CHAT = ("whisper", "tts", "guard", "playai", "embed", "distil", "orpheus", "compound")
+
+
+def pick_available_model(base_url: str, api_key: str, preferred: list[str]) -> str:
+    """Return the first preferred model the API lists, else any chat-capable model."""
+    import httpx
+
+    try:
+        response = httpx.get(f"{base_url.rstrip('/')}/models",
+                             headers={"Authorization": f"Bearer {api_key}"}, timeout=15)
+        response.raise_for_status()
+        available = [m["id"] for m in response.json().get("data", []) if m.get("active", True)]
+    except Exception as exc:  # noqa: BLE001
+        print(f"(could not list models at {base_url}: {exc}; trying {preferred[0]})")
+        return preferred[0]
+    for name in preferred:
+        if name in available:
+            return name
+    chat = [m for m in available if not any(word in m.lower() for word in _NON_CHAT)]
+    if not chat:
+        raise SystemExit(f"No chat models available for this key at {base_url}. Listed: {available}")
+    return sorted(chat)[0]
+
+
 def get_chat_model(provider: str = "mock", model: str | None = None, base_url: str | None = None,
                    latency_scale: float = 1.0) -> tuple[BaseChatModel, dict[str, Any]]:
     """Return (chat model, description) for the requested provider."""
@@ -136,8 +172,8 @@ def get_chat_model(provider: str = "mock", model: str | None = None, base_url: s
         key = os.getenv("GROQ_API_KEY")
         if not key:
             raise SystemExit("GROQ_API_KEY is not set (create one at https://console.groq.com/keys)")
-        name = model or os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
         url = base_url or "https://api.groq.com/openai/v1"
+        name = model or os.getenv("GROQ_MODEL") or pick_available_model(url, key, GROQ_PREFERRED_MODELS)
         return ChatOpenAI(model=name, temperature=0, base_url=url, api_key=key), {
             "provider": "groq", "model": name, "base_url": url, "is_mock": False}
     if provider == "local":
