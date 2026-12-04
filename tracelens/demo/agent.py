@@ -201,6 +201,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ui-url", default=os.getenv("TRACELENS_UI_URL", "http://localhost:5173"))
     parser.add_argument("--live", action="store_true", help="stream spans as they start/finish")
     parser.add_argument("--fast", action="store_true", help="disable simulated mock latency")
+    parser.add_argument("--traceback", action="store_true", help="print full Python tracebacks of failed runs")
     args = parser.parse_args(argv)
 
     client = TraceLens(endpoint=args.endpoint, application="nimbus-support-demo",
@@ -221,6 +222,10 @@ def main(argv: list[str] | None = None) -> int:
             trace_id = str(graph.last_trace.id) if graph.last_trace else "?"
             print(f"[{scenario}] {question}\n  !! FAILED: {type(exc).__name__}: {exc}"
                   f"\n  inspect the failed run: {args.ui_url}/trace/{trace_id}\n")
+            if args.traceback:
+                import traceback
+
+                traceback.print_exc()
             continue
         print(f"[{scenario}] {question}\n  -> {answer}\n  trace: {args.ui_url}/trace/{trace_id}\n")
 

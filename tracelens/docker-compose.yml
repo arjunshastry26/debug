@@ -49,6 +49,7 @@ services:
       TRACELENS_UI_URL: http://localhost:${FRONTEND_PORT:-3000}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-}
     depends_on:
       backend:
         condition: service_healthy
