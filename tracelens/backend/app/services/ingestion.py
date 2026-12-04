@@ -118,18 +118,21 @@ def ingest(db: Session, request: IngestRequest) -> tuple[Trace, list[Span]]:
     is_new_trace = trace is None
     if trace is None:
         start = header.start_time or (min(span_starts) if span_starts else None)
+        root_names = [s.name for s in request.spans if s.parent_span_id is None]
         trace = Trace(
             id=trace_id,
             application_id=application.id,
-            name=header.name,
+            name=header.name or (root_names[0] if root_names else "unnamed trace"),
             status="running",
             start_time=start or datetime.now(timezone.utc),
         )
         db.add(trace)
         db.flush()
     else:
-        trace.application_id = application.id
-        trace.name = header.name
+        if "application" in header.model_fields_set:
+            trace.application_id = application.id
+        if header.name:
+            trace.name = header.name
 
     provided = header.model_fields_set
     if header.start_time is not None:
