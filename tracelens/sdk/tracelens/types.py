@@ -2,7 +2,14 @@
 
 from __future__ import annotations
 
-from enum import StrEnum
+from enum import Enum
+
+
+class StrEnum(str, Enum):
+    """``enum.StrEnum`` equivalent that also works on Python 3.10."""
+
+    def __str__(self) -> str:
+        return str(self.value)
 
 
 class SpanType(StrEnum):
