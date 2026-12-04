@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useDiagnostics, useGraph, useSpans, useTrace } from "@/hooks/queries";
 import { useTraceStream } from "@/hooks/useTraceStream";
@@ -20,6 +20,11 @@ export function TraceDebuggerPage() {
   const { traceId } = useParams();
   const [params, setParams] = useSearchParams();
   const selectedId = params.get("span");
+  // Latest selection, updated synchronously so rapid keyboard stepping never reads a stale value.
+  const selectedRef = useRef<string | null>(selectedId);
+  useEffect(() => {
+    selectedRef.current = selectedId;
+  }, [selectedId]);
 
   const trace = useTrace(traceId);
   const spans = useSpans(traceId);
@@ -58,6 +63,7 @@ export function TraceDebuggerPage() {
 
   const select = useCallback(
     (id: string) => {
+      selectedRef.current = id;
       const next = new URLSearchParams(params);
       next.set("span", id);
       setParams(next, { replace: true });
@@ -88,21 +94,22 @@ export function TraceDebuggerPage() {
     const handler = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
-      const index = ordered.findIndex((s) => s.id === selectedId);
+      const current = selectedRef.current;
+      const index = ordered.findIndex((s) => s.id === current);
       if ((e.key === "ArrowRight" || e.key === "j") && index < ordered.length - 1) {
         select(ordered[index + 1].id);
         e.preventDefault();
       } else if ((e.key === "ArrowLeft" || e.key === "k") && index > 0) {
         select(ordered[index - 1].id);
         e.preventDefault();
-      } else if (e.key === "u" && selectedId) {
-        const parent = spanById.get(selectedId)?.parent_span_id;
+      } else if (e.key === "u" && current) {
+        const parent = spanById.get(current)?.parent_span_id;
         if (parent) select(parent);
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [ordered, selectedId, select, spanById]);
+  }, [ordered, select, spanById]);
 
   const toggleCollapse = useCallback((id: string) => {
     setCollapsed((prev) => {

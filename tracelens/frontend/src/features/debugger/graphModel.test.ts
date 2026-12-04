@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ExecutionGraph, GraphNode, Span } from "@/types/api";
 import {
   consumersOf,
+  lastCompletedBefore,
   defaultCollapsed,
   findProducers,
   hiddenNodeIds,
@@ -88,5 +89,18 @@ describe("data flow", () => {
 
   it("finds later operations consuming an output", () => {
     expect(consumersOf([tool, llm, final], tool).map((s) => s.id)).toEqual(["llm"]);
+  });
+
+  it("matches values across JSON escaping", () => {
+    const lookup = span("lookup", 10, { tool: { name: "get_order", result: { order_id: "1042", status: "shipped" } } });
+    const next = span("prompt", 20, { input: { history: [{ role: "tool", content: '{"order_id": "1042", "status": "shipped"}' }] } });
+    expect(consumersOf([lookup, next], lookup).map((s) => s.id)).toEqual(["prompt"]);
+  });
+
+  it("picks the last completed operation, not an enclosing one", () => {
+    const parent = span("parent", 0, { end_time: new Date(100).toISOString() });
+    const done = span("done", 10, { end_time: new Date(20).toISOString() });
+    const current = span("current", 30);
+    expect(lastCompletedBefore([parent, done, current], current)?.id).toBe("done");
   });
 });
