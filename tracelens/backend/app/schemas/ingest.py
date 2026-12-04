@@ -152,7 +152,8 @@ class SpanIn(_Model):
 
 class TraceIn(_Model):
     id: uuid.UUID | None = None
-    name: str = Field(min_length=1, max_length=255)
+    # Required when the trace is first created; optional on later (partial) updates.
+    name: str | None = Field(default=None, min_length=1, max_length=255)
     application: str = Field(default="default", min_length=1, max_length=255)
     status: str | None = None
     start_time: datetime | None = None
