@@ -14,7 +14,7 @@ by :class:`TraceLensCallbackHandler` underneath the node that issued them.
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Iterator, Mapping
+from collections.abc import AsyncIterator, Callable, Iterator, Mapping
 from typing import Any
 
 from tracelens.client import TraceLens
@@ -22,8 +22,11 @@ from tracelens.integrations.langchain import TraceLensCallbackHandler
 from tracelens.span import Trace
 
 
-def _with_callbacks(config: Mapping[str, Any] | None, handler: TraceLensCallbackHandler) -> dict[str, Any]:
+def _with_callbacks(config: Mapping[str, Any] | None, handler: TraceLensCallbackHandler,
+                    run_name: str | None = None) -> dict[str, Any]:
     merged = dict(config or {})
+    if run_name:
+        merged.setdefault("run_name", run_name)
     callbacks = merged.get("callbacks")
     if callbacks is None:
         merged["callbacks"] = [handler]
@@ -48,8 +51,11 @@ class TracedGraph:
         node_types: Mapping[str, str] | None = None,
         metadata: Mapping[str, Any] | None = None,
         tags: list[str] | None = None,
+        output_transform: Callable[[Any], Any] | None = None,
     ) -> None:
         self.graph = graph
+        # Maps the graph result to the trace output (e.g. pick the final answer).
+        self.output_transform = output_transform or (lambda result: result)
         self.client = client
         self.name = name
         self.node_types = dict(node_types or {})
@@ -73,16 +79,16 @@ class TracedGraph:
                metadata: Mapping[str, Any] | None = None, tags: list[str] | None = None, **kwargs: Any) -> Any:
         with self._trace(input, trace_name, metadata, tags) as trace:
             self.last_trace = trace
-            result = self.graph.invoke(input, _with_callbacks(config, self._handler()), **kwargs)
-            trace.set_output(result)
+            result = self.graph.invoke(input, _with_callbacks(config, self._handler(), self.name), **kwargs)
+            trace.set_output(self.output_transform(result))
             return result
 
     async def ainvoke(self, input: Any, config: Mapping[str, Any] | None = None, *, trace_name: str | None = None,
                       metadata: Mapping[str, Any] | None = None, tags: list[str] | None = None, **kwargs: Any) -> Any:
         async with self._trace(input, trace_name, metadata, tags) as trace:
             self.last_trace = trace
-            result = await self.graph.ainvoke(input, _with_callbacks(config, self._handler()), **kwargs)
-            trace.set_output(result)
+            result = await self.graph.ainvoke(input, _with_callbacks(config, self._handler(), self.name), **kwargs)
+            trace.set_output(self.output_transform(result))
             return result
 
     def stream(self, input: Any, config: Mapping[str, Any] | None = None, *, trace_name: str | None = None,
@@ -90,10 +96,10 @@ class TracedGraph:
         with self._trace(input, trace_name, metadata, tags) as trace:
             self.last_trace = trace
             last = None
-            for chunk in self.graph.stream(input, _with_callbacks(config, self._handler()), **kwargs):
+            for chunk in self.graph.stream(input, _with_callbacks(config, self._handler(), self.name), **kwargs):
                 last = chunk
                 yield chunk
-            trace.set_output(last)
+            trace.set_output(self.output_transform(last))
 
     async def astream(self, input: Any, config: Mapping[str, Any] | None = None, *, trace_name: str | None = None,
                       metadata: Mapping[str, Any] | None = None, tags: list[str] | None = None,
@@ -101,10 +107,10 @@ class TracedGraph:
         async with self._trace(input, trace_name, metadata, tags) as trace:
             self.last_trace = trace
             last = None
-            async for chunk in self.graph.astream(input, _with_callbacks(config, self._handler()), **kwargs):
+            async for chunk in self.graph.astream(input, _with_callbacks(config, self._handler(), self.name), **kwargs):
                 last = chunk
                 yield chunk
-            trace.set_output(last)
+            trace.set_output(self.output_transform(last))
 
     def __getattr__(self, item: str) -> Any:
         return getattr(self.graph, item)

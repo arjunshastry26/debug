@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-bg: #0b0e14;
+  --color-panel: #11151d;
+  --color-panel-2: #161b25;
+  --color-raised: #1c2230;
+  --color-line: #252c3a;
+  --color-line-strong: #343d4f;
+  --color-fg: #d7dce5;
+  --color-muted: #8a93a6;
+  --color-faint: #5d6678;
+  --color-accent: #7c9cff;
+
+  --color-ok: #34d399;
+  --color-err: #f87171;
+  --color-run: #60a5fa;
+  --color-warn: #fbbf24;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+::-webkit-scrollbar-thumb {
+  background: #2a3242;
+  border-radius: 6px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* JSON syntax highlighting */
+.json-key { color: #9cb4ff; }
+.json-string { color: #a5d6a7; }
+.json-number { color: #f8c58a; }
+.json-boolean { color: #f0a0d0; }
+.json-null { color: #8a93a6; font-style: italic; }
+
+/* React Flow dark adjustments */
+.react-flow__attribution { display: none; }
+.react-flow__controls { box-shadow: none !important; }
+.react-flow__controls-button {
+  background: var(--color-panel-2) !important;
+  border-bottom: 1px solid var(--color-line) !important;
+  fill: var(--color-muted) !important;
+}
+.react-flow__controls-button:hover { background: var(--color-raised) !important; }
+.react-flow__minimap { background: var(--color-panel) !important; border: 1px solid var(--color-line); }
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(96, 165, 250, 0.45); }
+  100% { box-shadow: 0 0 0 8px rgba(96, 165, 250, 0); }
+}
+.running-pulse { animation: pulse-ring 1.4s ease-out infinite; }
